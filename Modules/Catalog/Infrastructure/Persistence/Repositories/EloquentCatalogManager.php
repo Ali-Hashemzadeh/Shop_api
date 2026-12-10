@@ -392,7 +392,7 @@ class EloquentCatalogManager implements CatalogManagerInterface
 
         return Product::query()
             ->whereIn('id', $ids)
-            ->get(['id', 'uuid', 'title', 'status'])
+            ->get(['id', 'uuid', 'title', 'status', 'created_at'])
             ->mapWithKeys(fn (Product $p): array => [(int) $p->id => ProductReferenceDTO::fromModel($p)])
             ->all();
     }

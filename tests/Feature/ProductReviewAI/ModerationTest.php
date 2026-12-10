@@ -96,8 +96,9 @@ class ModerationTest extends TestCase
         $first = $response->json('data.0');
         $this->assertSame('سارا محمدی', $first['author_name']);
         $this->assertSame(4, $first['rating']);
-        // Provenance is backend-only: the customer shape never exposes it.
-        $this->assertArrayNotHasKey('is_ai_generated', $first);
+        // The storefront badges AI reviews, so provenance is exposed publicly.
+        $this->assertSame('ai', $first['source']);
+        $this->assertTrue($first['is_ai_generated']);
     }
 
     public function test_editing_a_draft_saves_version_history(): void

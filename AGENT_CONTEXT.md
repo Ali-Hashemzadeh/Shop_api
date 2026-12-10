@@ -473,8 +473,27 @@ replaces no primary key, foreign key, relation, cron input, internal query, or a
     `title`, `is_ai_generated` (default false), `ai_generation_id` (loose ref). A published AI review has `user_id=null`
     (no fake account) — NULLs are distinct in the composite unique index, so many AI reviews may attach to one product
     while the one-per-user rule still holds for authored reviews. The only write path is
-    `ReviewManagerInterface::createAiReview()`; `ReviewResource` exposes `author_name`/`title` (null for authored reviews)
-    but never `is_ai_generated` (backend-only provenance).
+    `ReviewManagerInterface::createAiReview()`.
+  * **Public display: name, AI source, display date (2026-12-10).**
+    * **`author_name` is never empty on any response.** AI reviews: the stored persona. Customer reviews: the customer's
+      full `name last_name`, batch-resolved per page through `IdentityManagerInterface::getUserSummaries()` (one call per
+      page — Review imports no User model). Blank: `config('review.fallback_author_name')` (`REVIEW_FALLBACK_AUTHOR_NAME`,
+      default «کاربر فروشگاه»). No `user_id`/phone on the public shape.
+    * **AI flag is public** (reversing the earlier "never surfaced" rule): `source` (`ReviewSource` enum `customer`|`ai`,
+      derived from `is_ai_generated` — no extra column) plus `is_ai_generated`. The storefront shows an AI badge.
+    * **Display date `reviews.published_at`** (migration `2026_12_10_000001_add_published_at_to_reviews_table`, reversible,
+      indexed `(subject_type, subject_id, status, published_at)`). Customer reviews: stamped once on insert by the model's
+      `creating` hook, equal to `created_at`; edits and moderation never change it. AI reviews: `PublishAiReviewAction`
+      picks it with `AiDisplayDatePicker` — random in `[now − review.ai_display_date_window_days (60), now]`, never in the
+      future, never before the product's `created_at` (from `CatalogManagerInterface::getProductReferencesByIds()` →
+      `ProductReferenceDTO.createdAt`, additive), and on a minute no other AI review of the same subject uses (rows locked
+      with `lockForUpdate`). If the allowed range has no free minute (a brand-new product), the date stays in range and
+      the minute rule yields. The migration backfilled existing rows the same way (and blank AI names with the fallback).
+    * **Public `created_at` = the display date** (also sent as `published_at`), so a batch never shows as created at one
+      instant. Public `newest` sorts `published_at DESC, id DESC`; highest/lowest break ties by `published_at`.
+    * **Admin endpoints use `AdminReviewResource`**: public fields + real `created_at`, `published_at`, `source`,
+      `ai_generation_id`, `user_id`; admin list keeps real insertion order (`id`).
+    * Rating aggregates (`getSummaryForSubjects`, `reviews:sync-product-ratings`) are unaffected.
   * **Verified-purchase gating is validation, not an Action correction.** Purchase status is resolved server-side through
     `hasPurchasedProduct()` (realized statuses only — the same set `sales_count` uses) before rules run. Purchaser ⇒
     `rating` required integer 1–5, photos optional (each id checked against MediaManagerInterface), body required.
@@ -508,7 +527,9 @@ replaces no primary key, foreign key, relation, cron input, internal query, or a
   * **Tests:** `tests/Feature/Review/` — **35 tests** (ReviewTest 13, ReviewModerationTest 9, ReviewAuthorizationTest 7,
     ReviewRatingSyncTest 6): purchase gating matrix, upsert/upgrade semantics, edit-resets-pending, public approved-only
     guarantee, moderation transitions incl. the pending prohibition, reply overwrite, rating-summary correctness, and
-    Catalog sort/filter integration.
+    Catalog sort/filter integration. Plus `ReviewDisplayTest` (15: names/fallback, AI source, display-date window/config/
+    product-creation clamp/distinct minutes, public vs admin dates, sort, edit keeps date, aggregates, migration
+    backfill + reversibility) and `tests/Unit/Review/AiDisplayDatePickerTest` (5).
 
 ### Module: Wishlist (`Modules/Wishlist/`) — Product Likes & Availability Subscriptions ✅
 
@@ -678,8 +699,9 @@ replaces no primary key, foreign key, relation, cron input, internal query, or a
     All cross-module references are loose (no FK to Catalog/Identity/Review).
   * **Approval → publish:** `ApproveDraftAction` calls `ReviewManagerInterface::createAiReview()` inside a transaction →
     a `reviews` row with `user_id=null`, `author_name`, `title`, `is_ai_generated=true`, `ai_generation_id`, `status=approved`,
-    `verified_purchase=false`; the draft records `published_review_id`. It then renders on the storefront exactly like any
-    other review. `reviews.user_id` was made nullable + those columns added by
+    `verified_purchase=false`; the draft records `published_review_id`. It renders in the normal review list with
+    `source: "ai"` (AI badge), the persona as `author_name`, and a spread-out display date `published_at` that the
+    Review module assigns (see Module: Review → "Public display"). `reviews.user_id` was made nullable + those columns added by
     `Modules/Review/.../2026_09_20_000001_add_ai_fields_to_reviews_table.php` (additive; Review tests unchanged).
   * **HTTP (all `auth:sanctum` + `throttle:api` + `product-review-ai.manage`, admin only — never support/customer):**
     `GET/POST /api/v1/admin/products/{product}/ai-reviews/{search,mappings}`, `POST .../generate` (returns

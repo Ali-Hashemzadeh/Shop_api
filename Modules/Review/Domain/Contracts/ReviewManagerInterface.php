@@ -54,8 +54,11 @@ interface ReviewManagerInterface
      * into the review store — it never touches the Review model. The resulting
      * row has no `user_id` (there is no fake account), carries the AI persona in
      * `author_name`, is created already `approved`, and records its provenance
-     * (`is_ai_generated`, `ai_generation_id`) for audit while remaining
-     * indistinguishable from an authored review on the customer surface.
+     * (`is_ai_generated`, `ai_generation_id`). The public surface labels it
+     * `source: ai`. Review picks its display date (`published_at`): random within
+     * `review.ai_display_date_window_days`, never before the product existed, and
+     * on a minute no other AI review of the subject uses. `created_at` stays the
+     * real approval time (admin-only).
      */
     public function createAiReview(
         string $subjectType,
@@ -79,7 +82,8 @@ interface ReviewManagerInterface
 
     /**
      * Public listing for one subject: approved reviews only, regardless of any
-     * status a caller may pass. Sort: newest | highest | lowest.
+     * status a caller may pass. Sort: newest (by display date `published_at`)
+     * | highest | lowest (ties by display date).
      */
     public function getForSubject(string $subjectType, int $subjectId, ?string $sort = null, int $perPage = 15): LengthAwarePaginator;
 

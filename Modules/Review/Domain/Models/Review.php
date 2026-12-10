@@ -27,6 +27,7 @@ class Review extends Model
         'ai_generation_id',
         'seller_reply',
         'seller_reply_at',
+        'published_at',
     ];
 
     protected $casts = [
@@ -39,7 +40,32 @@ class Review extends Model
         'is_ai_generated' => 'boolean',
         'ai_generation_id' => 'integer',
         'seller_reply_at' => 'datetime',
+        'published_at' => 'datetime',
     ];
+
+    /**
+     * `published_at` is the display date public endpoints sort and show by.
+     * A customer review's display date is its real creation time, so it is
+     * stamped here (once, on insert) with the exact same value as `created_at`.
+     * PublishAiReviewAction sets its own spread-out date before insert, which
+     * this hook leaves untouched. Edits never change it.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Review $review): void {
+            if ($review->published_at !== null) {
+                return;
+            }
+
+            $now = $review->freshTimestamp();
+
+            if ($review->created_at === null) {
+                $review->created_at = $now;
+            }
+
+            $review->published_at = $review->created_at;
+        });
+    }
 
     /**
      * The customer-facing handle (`bdr-XXXXXX`) for display and support.

@@ -2,6 +2,33 @@
 
 ## [Unreleased]
 
+### Feature — Review display: reviewer name, AI badge flag, spread-out display date (Review)
+
+**AI-generated reviews are now labelled, every review has a name, and an AI batch no longer shows one shared timestamp.**
+
+- **`author_name` is never empty** on public and admin review responses. Customer reviews now show the customer's full
+  name (`name last_name`), resolved per page in one `IdentityManagerInterface::getUserSummaries()` call. Before this,
+  `author_name` was `null` for customer reviews. AI reviews keep their persona name. If no name is on file, the response
+  uses `REVIEW_FALLBACK_AUTHOR_NAME` (default «کاربر فروشگاه»). No user id or phone number appears in the public shape.
+- **AI flag exposed:** new `source` (`"customer"` | `"ai"`, `ReviewSource` enum derived from the existing
+  `is_ai_generated` column) plus `is_ai_generated` on the public `ReviewResource`. This reverses the earlier
+  "provenance is backend-only" rule. The frontend should show an "AI-generated" badge.
+- **Display date `reviews.published_at`** (reversible migration `2026_12_10_000001_add_published_at_to_reviews_table`):
+  - Customer reviews: `published_at` = their real `created_at`. Edits and moderation never change it.
+  - AI reviews: a random date between now and `REVIEW_AI_DISPLAY_WINDOW_DAYS` (default 60) days ago, picked when the
+    review is approved. It is never in the future and never before the product's `created_at`, and no two AI reviews of
+    one product share a minute. `created_at` keeps the real approval time for auditing.
+  - Public `newest` sort uses `published_at`. Public `created_at` now returns the display date, and `published_at` is
+    also returned.
+  - Backfill: customer rows get `published_at = created_at`. Existing approved AI rows get spread-out dates, and any
+    blank AI names get the fallback.
+- **Admin endpoints** (`GET /admin/reviews`, moderate, reply) now return `AdminReviewResource`: the public fields plus
+  the real `created_at`, `published_at`, `source`, `ai_generation_id` and `user_id`.
+- **Catalog:** `ProductReferenceDTO` gains an optional `createdAt` (additive).
+- New `config/review.php`. Rating aggregates and the Catalog rating sync are unchanged.
+- Tests: `tests/Feature/Review/ReviewDisplayTest` (15), `tests/Unit/Review/AiDisplayDatePickerTest` (5), and
+  `ProductReviewAI\ModerationTest` now asserts `source: "ai"`.
+
 ### Feature — Open-route mode for Iran Post 1405 + independent postal/local-delivery evaluation (Shipment)
 
 **Every enabled, otherwise-eligible parcel service can be offered without hand-maintained destination allow-lists.**

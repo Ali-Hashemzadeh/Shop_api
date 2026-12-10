@@ -464,8 +464,17 @@ hits the live Zarinpal sandbox and can flake on network timeouts.
   review has no user (no fake accounts), stores its persona in `author_name`, an optional `title`, and provenance
   in `is_ai_generated` + `ai_generation_id`. NULL user_ids are distinct in the unique index, so many AI reviews may
   attach to one product while the one-per-user rule still holds for authored reviews. The only publish path is
-  `ReviewManagerInterface::createAiReview()` (born `approved`); `ReviewResource` exposes `author_name`/`title`
-  (null for authored reviews) but **never** the AI flag — the customer shape is identical for both.
+  `ReviewManagerInterface::createAiReview()` (born `approved`).
+- **Public display (name, AI badge, display date).** Every public review has a non-empty `author_name` (AI persona, or
+  the customer's full `name last_name` batch-resolved per page via `IdentityManagerInterface::getUserSummaries()`, or
+  `config('review.fallback_author_name')`). The AI flag **is** public: `source` (`ReviewSource` enum `customer`|`ai`,
+  derived from `is_ai_generated`) + `is_ai_generated`. `reviews.published_at` is the display date: customer reviews get
+  their real `created_at` (model `creating` hook, never changed by edits/moderation); AI reviews get a random date from
+  `AiDisplayDatePicker` in `PublishAiReviewAction` — within `review.ai_display_date_window_days` (default 60), never in
+  the future, never before the product's `created_at` (`ProductReferenceDTO.createdAt`), no two AI reviews of one
+  subject on the same minute. Public responses send the display date as both `published_at` and `created_at` and sort
+  `newest` by it; admin endpoints (`AdminReviewResource`) show the real `created_at` beside `published_at`, `source`,
+  `ai_generation_id`, `user_id`. Rating aggregates ignore dates.
 - **PATCH /reviews/{uuid} is owner-only policy 403** (standard pattern — deliberately not driver-style 404
   scoping); unknown uuid → 404 before validation.
 - **Public reads are approved-only, always.** `GET /api/v1/reviews` never honors a caller-passed `status`;

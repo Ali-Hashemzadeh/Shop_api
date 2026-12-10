@@ -11,7 +11,7 @@ use Modules\Review\Domain\Contracts\ReviewManagerInterface;
 use Modules\Review\Infrastructure\Http\Requests\AdminIndexReviewsRequest;
 use Modules\Review\Infrastructure\Http\Requests\ModerateReviewRequest;
 use Modules\Review\Infrastructure\Http\Requests\ReplyToReviewRequest;
-use Modules\Review\Infrastructure\Http\Resources\ReviewResource;
+use Modules\Review\Infrastructure\Http\Resources\AdminReviewResource;
 
 /**
  * Admin moderation surface. Authorization (`review.view-admin` /
@@ -36,7 +36,7 @@ class AdminReviewController extends Controller
         $paginator = $this->reviews->getForSubjectAdmin($filters, $request->integer('per_page', 15));
 
         return response()->json(
-            ReviewResource::collection($paginator)->response()->getData(true)
+            AdminReviewResource::collection($paginator)->response()->getData(true)
         );
     }
 
@@ -47,7 +47,7 @@ class AdminReviewController extends Controller
             (string) $request->string('status'),
         );
 
-        return response()->json(new ReviewResource($dto));
+        return response()->json(new AdminReviewResource($dto));
     }
 
     public function reply(ReplyToReviewRequest $request): JsonResponse
@@ -57,6 +57,6 @@ class AdminReviewController extends Controller
             (string) $request->string('reply'),
         );
 
-        return response()->json(new ReviewResource($dto));
+        return response()->json(new AdminReviewResource($dto));
     }
 }

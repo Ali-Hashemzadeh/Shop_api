@@ -5417,7 +5417,7 @@ order total</pre>
       <span class="badge rate">throttle:public</span>
     </div>
     <div class="endpoint-body">
-      <p>Approved reviews for one subject, newest first by default. No authentication. Any <code>status</code> parameter a
+      <p>Approved reviews for one subject, newest first by <strong>display date</strong> (<code>published_at</code>) by default. No authentication. Any <code>status</code> parameter a
       caller sends is ignored â€” pending and rejected rows can never leak through this route. This endpoint returns
       <strong>only reviews</strong>; compose them with product data yourself (fetch the product separately).</p>
       <div class="block-label">Query Parameters</div>
@@ -5435,26 +5435,36 @@ order total</pre>
       <span class="key">"id"</span>:                <span class="str">"bdr-K92XMQ"</span>,
       <span class="key">"subject_type"</span>:     <span class="str">"product"</span>,
       <span class="key">"subject_id"</span>:       <span class="num">42</span>,
+      <span class="key">"author_name"</span>:      <span class="str">"علی رضایی"</span>,
+      <span class="key">"source"</span>:           <span class="str">"customer"</span>,
+      <span class="key">"is_ai_generated"</span>:  <span class="bool">false</span>,
       <span class="key">"rating"</span>:           <span class="num">5</span>,
+      <span class="key">"title"</span>:            <span class="null-val">null</span>,
       <span class="key">"body"</span>:             <span class="str">"...comment text..."</span>,
       <span class="key">"gallery_urls"</span>:     [<span class="str">"http://localhost:8000/storage/reviews/a1b2.jpg"</span>],
       <span class="key">"verified_purchase"</span>: <span class="bool">true</span>,
       <span class="key">"status"</span>:           <span class="str">"approved"</span>,
       <span class="key">"seller_reply"</span>:     <span class="str">"...seller response..."</span>,
       <span class="key">"seller_reply_at"</span>:  <span class="str">"2026-08-25T10:12:00.000000Z"</span>,
+      <span class="key">"published_at"</span>:     <span class="str">"2026-08-20T09:00:00.000000Z"</span>,
       <span class="key">"created_at"</span>:       <span class="str">"2026-08-20T09:00:00.000000Z"</span>
     },
     {
       <span class="key">"id"</span>:                <span class="str">"bdr-P3N7WR"</span>,
       <span class="key">"subject_type"</span>:     <span class="str">"product"</span>,
       <span class="key">"subject_id"</span>:       <span class="num">42</span>,
+      <span class="key">"author_name"</span>:      <span class="str">"کاربر فروشگاه"</span>,
+      <span class="key">"source"</span>:           <span class="str">"customer"</span>,
+      <span class="key">"is_ai_generated"</span>:  <span class="bool">false</span>,
       <span class="key">"rating"</span>:           <span class="null-val">null</span>,
+      <span class="key">"title"</span>:            <span class="null-val">null</span>,
       <span class="key">"body"</span>:             <span class="str">"...a question/comment from someone who did not buy..."</span>,
       <span class="key">"gallery_urls"</span>:     [],
       <span class="key">"verified_purchase"</span>: <span class="bool">false</span>,
       <span class="key">"status"</span>:           <span class="str">"approved"</span>,
       <span class="key">"seller_reply"</span>:     <span class="null-val">null</span>,
       <span class="key">"seller_reply_at"</span>:  <span class="null-val">null</span>,
+      <span class="key">"published_at"</span>:     <span class="str">"2026-08-21T14:30:00.000000Z"</span>,
       <span class="key">"created_at"</span>:       <span class="str">"2026-08-21T14:30:00.000000Z"</span>
     }
   ],
@@ -5468,6 +5478,12 @@ order total</pre>
         <tr><td>rating</td><td>integer | null</td><td>1â€“5, or <code>null</code> for a comment-only review.</td></tr>
         <tr><td>verified_purchase</td><td>boolean</td><td>Server-proven purchase. Show a "verified buyer" badge when true.</td></tr>
         <tr><td>status</td><td>string</td><td>Always <code>"approved"</code> on this endpoint.</td></tr>
+        <tr><td>author_name</td><td>string</td><td><strong>Never empty.</strong> Customer reviews: the customer's full name (<code>name last_name</code>). AI reviews: the persona name chosen at generation. No name on file: the configured fallback (default «کاربر فروشگاه»).</td></tr>
+        <tr><td>source</td><td>string</td><td><code>"customer"</code> | <code>"ai"</code>. Show an <strong>"AI-generated"</strong> badge when <code>"ai"</code>.</td></tr>
+        <tr><td>is_ai_generated</td><td>boolean</td><td>Same information as <code>source</code>, as a boolean (<code>true</code> ⇔ <code>source === "ai"</code>).</td></tr>
+        <tr><td>title</td><td>string &#124; null</td><td>Short headline; set on AI reviews only today.</td></tr>
+        <tr><td>published_at</td><td>ISO-8601</td><td>Display date &#8212; what to show and what <code>newest</code> sorts by. Customer reviews: their real submission time. AI reviews: a spread-out date within the last 60 days (configurable), never before the product existed, no two AI reviews of one product on the same minute.</td></tr>
+        <tr><td>created_at</td><td>ISO-8601</td><td>On public responses this equals <code>published_at</code> (the display date). The real insert time is shown only on admin endpoints.</td></tr>
         <tr><td>seller_reply / seller_reply_at</td><td>string | null</td><td>The single seller reply, if the store answered. Render below the body.</td></tr>
         <tr><td>gallery_urls</td><td>string[]</td><td>Ready-to-render image URLs, in submitted order.</td></tr>
       </table>
@@ -5574,7 +5590,7 @@ order total</pre>
       <span class="badge rate">throttle:api</span>
     </div>
     <div class="endpoint-body">
-      <p>Every review in every status, newest first, paginated &#8212; same review object shape as the public list. This is
+      <p>Every review in every status, newest first, paginated &#8212; the <strong>admin review shape</strong>: the public fields plus <code>user_id</code> (null for AI reviews), <code>ai_generation_id</code>, the <strong>real</strong> <code>created_at</code> (insert/approval time) and the separate display date <code>published_at</code>. Sorted by real insertion order. The moderate and reply endpoints return the same admin shape. This is
       the queue a moderation UI polls: default to <code>?status=pending</code> for the worklist.</p>
       <div class="block-label">Query Parameters</div>
       <table>
@@ -5681,6 +5697,8 @@ const reviews = await fetch(
 // Render: star summary uses rating_average/rating_count from the PRODUCT payload;
 // the list renders each review.body (+ gallery_urls, + seller_reply below it).
 // Show a "verified buyer" chip when review.verified_purchase === true.
+// Show an "AI-generated" badge when review.source === "ai" (always visible, not hover-only).
+// Author line: review.author_name (never empty). Date: review.published_at (display date).
 // rating === null means "comment without stars" - render it like a Q&amp;A/note card,
 // NOT as a zero-star review.</pre>
   <div class="note"><strong>Do not compute averages client-side from the list.</strong> The list is paginated and approved-only, so a

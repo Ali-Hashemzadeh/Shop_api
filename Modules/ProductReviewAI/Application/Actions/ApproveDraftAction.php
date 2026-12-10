@@ -16,7 +16,8 @@ use Modules\Review\Domain\Enums\ReviewSubjectType;
  * Approves a draft and publishes it as an ordinary product review through the
  * Review contract — the ONLY cross-module write this module performs. The
  * created review is already `approved`, has no user account, carries the AI
- * persona name, and records its provenance. The draft keeps the published
+ * persona name, and records its provenance (shown publicly as `source: ai`).
+ * The Review module assigns its spread-out display date (`published_at`). The draft keeps the published
  * review id for end-to-end traceability.
  */
 class ApproveDraftAction

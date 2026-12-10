@@ -139,7 +139,7 @@ interface CatalogManagerInterface
     public function getExistingProductIds(array $ids): array;
 
     /**
-     * Minimal references (public code + title + status) for the given internal
+     * Minimal references (public code + title + status + created_at) for the given internal
      * product ids, in any status, keyed by id. Unknown/deleted ids are absent.
      * One query, no media/stock/pricing enrichment — for labelling loose product
      * references in admin listings (e.g. ProductReviewAI generation monitoring).
